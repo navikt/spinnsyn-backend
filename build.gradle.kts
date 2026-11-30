@@ -27,7 +27,7 @@ val tokenSupportVersion = "6.0.12"
 val sykepengesoknadKafkaVersion = "2026.10.29-06.32-9ce6afeb"
 val kotestVersion = "6.2.7"
 val mockWebServerVersion = "5.5.1"
-val tbdLibsVersion = "20261029.1843"
+val tbdLibsVersion = "20261125.1015"
 
 // tbd-libs (retry i TexasClient) krever kotlinx-coroutines 1.11, Spring Boot styrer ellers ned til sin egen versjon
 extra["kotlin-coroutines.version"] = "1.11.0"
