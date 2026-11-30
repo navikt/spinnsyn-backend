@@ -81,6 +81,35 @@ class BrukerVedtak(
     }
 
     companion object {
+        private val mappingLog = logger()
+
+        private fun List<GraderteAndreYtelserPeriode>.tilRsGraderteAndreYtelser(
+            utbetalingId: String,
+        ): List<RSGraderteAndreYtelserPeriode> =
+            sortedBy { it.fom }
+                .mapNotNull { periode ->
+                    val sykdomsgradFørFordeling = periode.sykdomsgradFørFordeling
+                    val sykdomsgrad = periode.sykdomsgrad
+                    val arbeidsgrad = periode.arbeidsgrad
+                    if (sykdomsgradFørFordeling == null || sykdomsgrad == null || arbeidsgrad == null) {
+                        mappingLog.warn(
+                            "Utelater periode med graderte andre ytelser uten grader for utbetalingId=$utbetalingId",
+                        )
+                        return@mapNotNull null
+                    }
+                    RSGraderteAndreYtelserPeriode(
+                        fom = periode.fom,
+                        tom = periode.tom,
+                        ytelser =
+                            periode.ytelser
+                                .sortedByDescending { it.grad }
+                                .map { RSYtelseMedGrad(type = it.type, grad = it.grad) },
+                        sykdomsgradFørFordeling = sykdomsgradFørFordeling,
+                        sykdomsgrad = sykdomsgrad,
+                        arbeidsgrad = arbeidsgrad,
+                    )
+                }
+
         internal fun hentRelaterteVedtak(
             utbetalingDbRecord: UtbetalingDbRecord,
             vedtakMedUtbetaling: List<VedtakDbRecord>,
@@ -146,6 +175,10 @@ class BrukerVedtak(
                         saksbehandler = vedtaket.saksbehandler,
                         beslutter = vedtaket.beslutter,
                         forsikringsvurdering = vedtaket.forsikringsvurdering?.tilRsForsikringsvurdering(),
+                        graderteAndreYtelser =
+                            vedtakForUtbetaling
+                                .flatMap { it.graderteAndreYtelser }
+                                .tilRsGraderteAndreYtelser(utbetalingDbRecord.utbetalingId),
                     ),
             )
         }

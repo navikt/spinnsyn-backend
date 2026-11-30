@@ -109,6 +109,7 @@ data class RSVedtak(
     val saksbehandler: Saksbehandler? = null,
     val beslutter: Saksbehandler? = null,
     val forsikringsvurdering: RSForsikringsvurdering? = null,
+    val graderteAndreYtelser: List<RSGraderteAndreYtelserPeriode> = emptyList(),
 ) : Periode
 
 data class RSUtbetalingUtbetalt(
@@ -166,4 +167,18 @@ data class RSForsikringsvurdering(
 data class RSDekning(
     val grad: Int,
     val fraDag: Int,
+)
+
+data class RSGraderteAndreYtelserPeriode(
+    val fom: LocalDate,
+    val tom: LocalDate,
+    val ytelser: List<RSYtelseMedGrad>,
+    val sykdomsgradFørFordeling: Int,
+    val sykdomsgrad: Int,
+    val arbeidsgrad: Int,
+)
+
+data class RSYtelseMedGrad(
+    val type: String,
+    val grad: Int,
 )
