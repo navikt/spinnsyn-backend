@@ -176,6 +176,7 @@ data class RSGraderteAndreYtelserPeriode(
     val sykdomsgradFørFordeling: Int,
     val sykdomsgrad: Int,
     val arbeidsgrad: Int,
+    val tattFra: String,
 )
 
 data class RSYtelseMedGrad(

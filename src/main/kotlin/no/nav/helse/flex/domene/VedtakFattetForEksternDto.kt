@@ -64,6 +64,8 @@ data class GraderteAndreYtelserPeriode(
     val sykdomsgradFørFordeling: Int? = null,
     val sykdomsgrad: Int? = null,
     val arbeidsgrad: Int? = null,
+    // SYKDOM, ARBEID eller BEGGE
+    val tattFra: String? = null,
 )
 
 data class YtelseMedGrad(

@@ -89,6 +89,7 @@ class MapTilRsVedtakWrapperTest {
                             sykdomsgradFørFordeling = 60,
                             sykdomsgrad = 20,
                             arbeidsgrad = 40,
+                            tattFra = "SYKDOM",
                         ),
                         GraderteAndreYtelserPeriode(
                             fom = LocalDate.of(2024, 1, 10),
@@ -101,6 +102,7 @@ class MapTilRsVedtakWrapperTest {
                             sykdomsgradFørFordeling = 50,
                             sykdomsgrad = 10,
                             arbeidsgrad = 50,
+                            tattFra = "BEGGE",
                         ),
                     ),
             )
@@ -167,6 +169,7 @@ class MapTilRsVedtakWrapperTest {
                 it.sykdomsgradFørFordeling shouldBe 50
                 it.sykdomsgrad shouldBe 10
                 it.arbeidsgrad shouldBe 50
+                it.tattFra shouldBe "BEGGE"
             }
             graderteAndreYtelser[1].let {
                 it.fom shouldBe LocalDate.of(2024, 1, 15)
@@ -179,6 +182,7 @@ class MapTilRsVedtakWrapperTest {
                 it.sykdomsgradFørFordeling shouldBe 60
                 it.sykdomsgrad shouldBe 20
                 it.arbeidsgrad shouldBe 40
+                it.tattFra shouldBe "SYKDOM"
             }
         }
     }
@@ -201,6 +205,7 @@ class MapTilRsVedtakWrapperTest {
                             sykdomsgradFørFordeling = 100,
                             sykdomsgrad = 80,
                             arbeidsgrad = 0,
+                            tattFra = "SYKDOM",
                         ),
                     ),
             )
@@ -226,6 +231,30 @@ class MapTilRsVedtakWrapperTest {
         resultat.vedtak.graderteAndreYtelser
             .single()
             .fom shouldBe LocalDate.of(2024, 1, 10)
+    }
+
+    @Test
+    fun `mapTilRsVedtakWrapper utelater perioder der andre ytelser er tatt fra arbeid eller tattFra mangler`() {
+        val vedtakFattet =
+            lagVedtakFattetForEksternDto(
+                graderteAndreYtelser =
+                    listOf(
+                        lagGraderteAndreYtelserPeriode(LocalDate.of(2024, 1, 3), "ARBEID"),
+                        lagGraderteAndreYtelserPeriode(LocalDate.of(2024, 1, 10), "SYKDOM"),
+                        lagGraderteAndreYtelserPeriode(LocalDate.of(2024, 1, 15), "BEGGE"),
+                        lagGraderteAndreYtelserPeriode(LocalDate.of(2024, 1, 20), null),
+                    ),
+            )
+        val utbetalingDbRecord = lagUtbetalingDbRecord()
+
+        val resultat =
+            mapTilRsVedtakWrapper(
+                utbetalingDbRecord = utbetalingDbRecord,
+                vedtakMedUtbetaling = listOf(lagVedtakDbRecord(vedtakFattet, utbetalingDbRecord.utbetalingId)),
+                annulleringer = emptyList(),
+            )
+
+        resultat.vedtak.graderteAndreYtelser.map { it.tattFra } shouldBe listOf("SYKDOM", "BEGGE")
     }
 
     @Test
@@ -472,4 +501,17 @@ class MapTilRsVedtakWrapperTest {
             type = "UTBETALING",
             utbetalingsdager = emptyList(),
         )
+
+    private fun lagGraderteAndreYtelserPeriode(
+        fom: LocalDate,
+        tattFra: String?,
+    ) = GraderteAndreYtelserPeriode(
+        fom = fom,
+        tom = fom.plusDays(2),
+        ytelser = listOf(YtelseMedGrad(type = "FORELDREPENGER", grad = 40)),
+        sykdomsgradFørFordeling = 100,
+        sykdomsgrad = 60,
+        arbeidsgrad = 0,
+        tattFra = tattFra,
+    )
 }

@@ -87,13 +87,16 @@ class BrukerVedtak(
             utbetalingId: String,
         ): List<RSGraderteAndreYtelserPeriode> =
             sortedBy { it.fom }
+                // Er ytelsen bare tatt fra arbeidsgraden, er sykepengene ikke redusert, og det er ingenting å forklare.
+                .filterNot { it.tattFra == "ARBEID" }
                 .mapNotNull { periode ->
                     val sykdomsgradFørFordeling = periode.sykdomsgradFørFordeling
                     val sykdomsgrad = periode.sykdomsgrad
                     val arbeidsgrad = periode.arbeidsgrad
-                    if (sykdomsgradFørFordeling == null || sykdomsgrad == null || arbeidsgrad == null) {
+                    val tattFra = periode.tattFra
+                    if (sykdomsgradFørFordeling == null || sykdomsgrad == null || arbeidsgrad == null || tattFra == null) {
                         mappingLog.warn(
-                            "Utelater periode med graderte andre ytelser uten grader for utbetalingId=$utbetalingId",
+                            "Utelater periode med graderte andre ytelser uten grader eller tattFra for utbetalingId=$utbetalingId",
                         )
                         return@mapNotNull null
                     }
@@ -107,6 +110,7 @@ class BrukerVedtak(
                         sykdomsgradFørFordeling = sykdomsgradFørFordeling,
                         sykdomsgrad = sykdomsgrad,
                         arbeidsgrad = arbeidsgrad,
+                        tattFra = tattFra,
                     )
                 }
 
