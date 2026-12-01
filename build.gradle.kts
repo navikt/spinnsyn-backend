@@ -24,7 +24,7 @@ repositories {
 val testContainersVersion = "2.0.5"
 val logstashLogbackEncoderVersion = "9.0"
 val tokenSupportVersion = "6.0.12"
-val sykepengesoknadKafkaVersion = "2026.10.29-06.32-9ce6afeb"
+val sykepengesoknadKafkaVersion = "2026.11.27-12.34-49eaeeb9"
 val kotestVersion = "6.2.7"
 val mockWebServerVersion = "5.5.1"
 val tbdLibsVersion = "20261029.1843"
