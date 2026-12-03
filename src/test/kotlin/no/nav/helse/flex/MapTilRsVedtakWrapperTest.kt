@@ -6,13 +6,16 @@ import no.nav.helse.flex.db.Annullering
 import no.nav.helse.flex.db.UtbetalingDbRecord
 import no.nav.helse.flex.db.VedtakDbRecord
 import no.nav.helse.flex.domene.Forsikringsvurdering
+import no.nav.helse.flex.domene.GraderteAndreYtelserPeriode
 import no.nav.helse.flex.domene.Saksbehandler
 import no.nav.helse.flex.domene.VedtakFattetForEksternDto
+import no.nav.helse.flex.domene.YtelseMedGrad
 import no.nav.helse.flex.service.BrukerVedtak.Companion.mapTilRsVedtakWrapper
 import no.nav.helse.flex.testdata.lagArbeidsgiverOppdrag
 import no.nav.helse.flex.testdata.lagForsikringsvurdering
 import no.nav.helse.flex.testdata.lagUtbetaling
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.node.ObjectNode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -73,6 +76,35 @@ class MapTilRsVedtakWrapperTest {
                 begrensning = "ER_6G_BEGRENSET",
                 vedtakFattetTidspunkt = LocalDate.of(2024, 2, 1),
                 forsikringsvurdering = lagForsikringsvurdering(),
+                graderteAndreYtelser =
+                    listOf(
+                        GraderteAndreYtelserPeriode(
+                            fom = LocalDate.of(2024, 1, 15),
+                            tom = LocalDate.of(2024, 1, 17),
+                            ytelser =
+                                listOf(
+                                    YtelseMedGrad(type = "OMSORGSPENGER", grad = 10),
+                                    YtelseMedGrad(type = "FORELDREPENGER", grad = 30),
+                                ),
+                            sykdomsgradFørFordeling = 60,
+                            sykdomsgrad = 20,
+                            arbeidsgrad = 40,
+                            tattFra = "SYKDOM",
+                        ),
+                        GraderteAndreYtelserPeriode(
+                            fom = LocalDate.of(2024, 1, 10),
+                            tom = LocalDate.of(2024, 1, 12),
+                            ytelser =
+                                listOf(
+                                    YtelseMedGrad(type = "PLEIEPENGER", grad = 15),
+                                    YtelseMedGrad(type = "FORELDREPENGER", grad = 40),
+                                ),
+                            sykdomsgradFørFordeling = 50,
+                            sykdomsgrad = 10,
+                            arbeidsgrad = 50,
+                            tattFra = "BEGGE",
+                        ),
+                    ),
             )
 
         val utbetalingDbRecord =
@@ -125,7 +157,104 @@ class MapTilRsVedtakWrapperTest {
                     dekning.fraDag shouldBe 1
                 }
             }
+            graderteAndreYtelser.size shouldBe 2
+            graderteAndreYtelser[0].let {
+                it.fom shouldBe LocalDate.of(2024, 1, 10)
+                it.tom shouldBe LocalDate.of(2024, 1, 12)
+                it.ytelser.size shouldBe 2
+                it.ytelser[0].type shouldBe "FORELDREPENGER"
+                it.ytelser[0].grad shouldBe 40
+                it.ytelser[1].type shouldBe "PLEIEPENGER"
+                it.ytelser[1].grad shouldBe 15
+                it.sykdomsgradFørFordeling shouldBe 50
+                it.sykdomsgrad shouldBe 10
+                it.arbeidsgrad shouldBe 50
+                it.tattFra shouldBe "BEGGE"
+            }
+            graderteAndreYtelser[1].let {
+                it.fom shouldBe LocalDate.of(2024, 1, 15)
+                it.tom shouldBe LocalDate.of(2024, 1, 17)
+                it.ytelser.size shouldBe 2
+                it.ytelser[0].type shouldBe "FORELDREPENGER"
+                it.ytelser[0].grad shouldBe 30
+                it.ytelser[1].type shouldBe "OMSORGSPENGER"
+                it.ytelser[1].grad shouldBe 10
+                it.sykdomsgradFørFordeling shouldBe 60
+                it.sykdomsgrad shouldBe 20
+                it.arbeidsgrad shouldBe 40
+                it.tattFra shouldBe "SYKDOM"
+            }
         }
+    }
+
+    @Test
+    fun `mapTilRsVedtakWrapper utelater perioder med graderte andre ytelser som mangler grader`() {
+        val vedtakFattet =
+            lagVedtakFattetForEksternDto(
+                graderteAndreYtelser =
+                    listOf(
+                        GraderteAndreYtelserPeriode(
+                            fom = LocalDate.of(2024, 1, 3),
+                            tom = LocalDate.of(2024, 1, 5),
+                            ytelser = listOf(YtelseMedGrad(type = "FORELDREPENGER", grad = 40)),
+                        ),
+                        GraderteAndreYtelserPeriode(
+                            fom = LocalDate.of(2024, 1, 10),
+                            tom = LocalDate.of(2024, 1, 12),
+                            ytelser = listOf(YtelseMedGrad(type = "PLEIEPENGER", grad = 20)),
+                            sykdomsgradFørFordeling = 100,
+                            sykdomsgrad = 80,
+                            arbeidsgrad = 0,
+                            tattFra = "SYKDOM",
+                        ),
+                    ),
+            )
+        // Vedtak sendt før gradene kom på tbd.vedtak har ikke feltene i JSON-en i det hele tatt.
+        val vedtakJson = objectMapper.readTree(vedtakFattet.serialisertTilString())
+        (vedtakJson["graderteAndreYtelser"][0] as ObjectNode).apply {
+            remove("sykdomsgradFørFordeling")
+            remove("sykdomsgrad")
+            remove("arbeidsgrad")
+        }
+        val utbetalingDbRecord = lagUtbetalingDbRecord()
+        val vedtakDbRecord =
+            lagVedtakDbRecord(vedtakFattet, utbetalingDbRecord.utbetalingId).copy(vedtak = vedtakJson.toString())
+
+        val resultat =
+            mapTilRsVedtakWrapper(
+                utbetalingDbRecord = utbetalingDbRecord,
+                vedtakMedUtbetaling = listOf(vedtakDbRecord),
+                annulleringer = emptyList(),
+            )
+
+        resultat.vedtak.graderteAndreYtelser.size shouldBe 1
+        resultat.vedtak.graderteAndreYtelser
+            .single()
+            .fom shouldBe LocalDate.of(2024, 1, 10)
+    }
+
+    @Test
+    fun `mapTilRsVedtakWrapper utelater perioder der andre ytelser er tatt fra arbeid eller tattFra mangler`() {
+        val vedtakFattet =
+            lagVedtakFattetForEksternDto(
+                graderteAndreYtelser =
+                    listOf(
+                        lagGraderteAndreYtelserPeriode(LocalDate.of(2024, 1, 3), "ARBEID"),
+                        lagGraderteAndreYtelserPeriode(LocalDate.of(2024, 1, 10), "SYKDOM"),
+                        lagGraderteAndreYtelserPeriode(LocalDate.of(2024, 1, 15), "BEGGE"),
+                        lagGraderteAndreYtelserPeriode(LocalDate.of(2024, 1, 20), null),
+                    ),
+            )
+        val utbetalingDbRecord = lagUtbetalingDbRecord()
+
+        val resultat =
+            mapTilRsVedtakWrapper(
+                utbetalingDbRecord = utbetalingDbRecord,
+                vedtakMedUtbetaling = listOf(lagVedtakDbRecord(vedtakFattet, utbetalingDbRecord.utbetalingId)),
+                annulleringer = emptyList(),
+            )
+
+        resultat.vedtak.graderteAndreYtelser.map { it.tattFra } shouldBe listOf("SYKDOM", "BEGGE")
     }
 
     @Test
@@ -288,6 +417,7 @@ class MapTilRsVedtakWrapperTest {
         begrensning: String = "VET_IKKE",
         vedtakFattetTidspunkt: LocalDate = LocalDate.now(),
         forsikringsvurdering: Forsikringsvurdering? = null,
+        graderteAndreYtelser: List<GraderteAndreYtelserPeriode> = emptyList(),
     ) = VedtakFattetForEksternDto(
         fødselsnummer = "12345678901",
         aktørId = "1234567890123",
@@ -315,6 +445,7 @@ class MapTilRsVedtakWrapperTest {
                 ident = "ident-beslutter",
             ),
         forsikringsvurdering = forsikringsvurdering,
+        graderteAndreYtelser = graderteAndreYtelser,
     )
 
     private fun lagUtbetalingDbRecord(
@@ -370,4 +501,17 @@ class MapTilRsVedtakWrapperTest {
             type = "UTBETALING",
             utbetalingsdager = emptyList(),
         )
+
+    private fun lagGraderteAndreYtelserPeriode(
+        fom: LocalDate,
+        tattFra: String?,
+    ) = GraderteAndreYtelserPeriode(
+        fom = fom,
+        tom = fom.plusDays(2),
+        ytelser = listOf(YtelseMedGrad(type = "FORELDREPENGER", grad = 40)),
+        sykdomsgradFørFordeling = 100,
+        sykdomsgrad = 60,
+        arbeidsgrad = 0,
+        tattFra = tattFra,
+    )
 }
