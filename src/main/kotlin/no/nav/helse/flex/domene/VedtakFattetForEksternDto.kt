@@ -30,6 +30,7 @@ data class VedtakFattetForEksternDto(
     val saksbehandler: Saksbehandler? = null,
     val beslutter: Saksbehandler? = null,
     val forsikringsvurdering: Forsikringsvurdering? = null,
+    val graderteAndreYtelser: List<GraderteAndreYtelserPeriode> = emptyList(),
 )
 
 data class Begrunnelse(
@@ -53,6 +54,23 @@ data class Forsikringsvurdering(
 data class Dekning(
     val grad: Int,
     val fraDag: Int,
+)
+
+data class GraderteAndreYtelserPeriode(
+    val fom: LocalDate,
+    val tom: LocalDate,
+    val ytelser: List<YtelseMedGrad>,
+    // Nullable fordi vedtak sendt før feltene kom på tbd.vedtak mangler dem.
+    val sykdomsgradFørFordeling: Int? = null,
+    val sykdomsgrad: Int? = null,
+    val arbeidsgrad: Int? = null,
+    // SYKDOM, ARBEID eller BEGGE
+    val tattFra: String? = null,
+)
+
+data class YtelseMedGrad(
+    val type: String,
+    val grad: Int,
 )
 
 fun String.tilVedtakFattetForEksternDto(): VedtakFattetForEksternDto = objectMapper.readValue(this)
