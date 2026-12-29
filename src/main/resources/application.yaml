@@ -1,4 +1,6 @@
 server:
+  tomcat:
+    max-locale-count: -1
   port: 8080
 
 spring:
